@@ -309,7 +309,9 @@ $('btnShutter').addEventListener('click', () => {
   const c = $('shot'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
   c.getContext('2d').drawImage(source(), 0, 0, c.width, c.height);
   S.live = false; S.shot = c; S.shotBox = S.box ? { ...S.box } : null;
-  S.shotGuide = { ready: S.guide.st.current === 'ready', last_reason: API_REASON[S.guide.st.current] || null,
+  // ready는 셔터를 누를 때 화면에 보이던 안내(초록 테두리) 기준. 화면은 1.5초 유지·끈끈하게 남아서 속 상태(current)와 잠깐 다를 수 있음 (11/29)
+  const shownReady = S.guide.st.shown === 'ready';
+  S.shotGuide = { ready: shownReady, last_reason: shownReady ? null : (API_REASON[S.guide.st.current] || null), shown: S.guide.st.shown,
     elapsed_ms: Math.round(performance.now() - S.startedAt), timeout_15s: performance.now() - S.startedAt > S.guide.cfg.giveUpMs, reason: S.guide.st.current,
     probs: S.guide.st.lastProbs ? { ...S.guide.st.lastProbs } : null };
   c.style.display = 'block'; video.style.visibility = 'hidden'; testImg.style.visibility = 'hidden';
@@ -347,7 +349,7 @@ function clientDebug(meta, red, liveBox, redetected, T) {
   const ms = (a, b) => (T[a] && T[b] ? Math.round(T[b] - T[a]) : null);
   return {
     detector: { version: DET_VERSION, box_sent: meta.box, box_live: lb, redetected },
-    judgeability: { model: meta.model_versions.judgability, probs: r3(g.probs), state: g.reason, state_name: GUIDE_NAME[g.reason] || g.reason,
+    judgeability: { model: meta.model_versions.judgability, probs: r3(g.probs), state: g.reason, state_name: GUIDE_NAME[g.reason] || g.reason, shown: g.shown,
       ready: cfg.ready, ready_frames: cfg.readyN, need: cfg.need, elapsed_ms: g.elapsed_ms, timeout_15s: g.timeout_15s },
     redaction: { status: meta.redaction.status, rects: (red.rects || []).length, masked_ratio_box: meta.redaction.masked_ratio_box, masked_ratio_ground: meta.redaction.masked_ratio_ground },
     timing: { redetect: ms('start', 'det'), load: ms(T.det ? 'det' : 'start', 'load'), start_return: ms('load', 'ret'), redact: ms('ret', 'redact') },
