@@ -66,7 +66,16 @@ h2{font-size:15px;font-weight:700;margin:22px 0 10px}
 .mapwrap .back{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:12px;background:var(--bg);box-shadow:0 1px 6px var(--shade)}
 .maphint{position:absolute;right:12px;top:16px;font-size:11.5px;color:var(--ink2);background:var(--bg);padding:5px 9px;border-radius:999px;box-shadow:0 1px 6px var(--shade)}
 .sheet{background:var(--bg);border-radius:18px 18px 0 0;margin:-18px -16px 0;padding:10px 16px 0;position:relative;flex:1;display:flex;flex-direction:column}
-.sheet::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+.grab{display:block;width:100%;height:26px;margin:-10px 0 0;padding:0;border:0;background:none;touch-action:none;cursor:grab}
+.grab::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line);margin:10px auto 12px}
+/* 지도 크게 보기: 아래 창을 손잡이만 남기고 내림 (손잡이를 누르거나 아래로 끌기) */
+.mapwrap{transition:height .22s ease}
+#s2.full .mapwrap{height:calc(100vh - 16px - var(--peek) + 18px);height:calc(100dvh - 16px - var(--peek) + 18px)}
+#s2.full .sheet{max-height:var(--peek);overflow:hidden;flex:none;touch-action:none}
+#s2.full #sheet{pointer-events:none}
+#s2.full #sheet .foot{display:none}
+#s2{--peek:calc(104px + env(safe-area-inset-bottom,0px))}
+@media (prefers-reduced-motion:reduce){.mapwrap{transition:none}}
 .sheet h3{font-size:19px;font-weight:800;margin:0}
 .sheet .sub{font-size:13px;color:var(--ink3);margin:3px 0 14px}
 .card{border:2px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--bg);text-align:left;padding:0;width:100%}
@@ -159,7 +168,7 @@ p,span,b,dd,li,h1,h2,h3,button,a,div{text-wrap:pretty}
       <button class="back" type="button" data-back aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
       <span class="maphint">지도를 누르면 목적지가 옮겨져요</span>
     </div>
-    <div class="sheet" id="sheet"></div>
+    <div class="sheet"><button class="grab" id="grab" type="button" aria-label="지도 크게 보기" aria-expanded="true"></button><div id="sheet"></div></div>
   </section>
 
   <!-- UI-03 구역 상세·예시 -->
@@ -413,6 +422,25 @@ function route(){
 }
 window.addEventListener('hashchange',route);
 window.addEventListener('resize',()=>{if(!$('#s2').hidden)drawMap()});
+// 아래 창 내리기/올리기: 손잡이를 누르면 바뀌고, 아래로 끌면 내리고 위로 끌면 올림. 내린 상태에서는 창 아무 데나 눌러도 올라옴
+function setFull(on){
+  const s2=$('#s2'); if(s2.classList.contains('full')===on) return;
+  s2.classList.toggle('full',on); $('#grab').setAttribute('aria-label',on?'목록 다시 보기':'지도 크게 보기'); $('#grab').setAttribute('aria-expanded',String(!on));
+  if(on) window.scrollTo(0,0);
+}
+$('.mapwrap').addEventListener('transitionend',e=>{
+  if(e.propertyName!=='height') return;
+  if(KM&&!kmFail){const c=KM.map.getCenter();KM.map.relayout();KM.map.setCenter(c)} else drawSvgMap();
+});
+{
+  const sh=document.querySelector('#s2 .sheet'); let y0=null, moved=false;
+  sh.addEventListener('pointerdown',e=>{if(e.target.id==='grab'||$('#s2').classList.contains('full')){y0=e.clientY;moved=false}});
+  addEventListener('pointermove',e=>{if(y0===null)return;const dy=e.clientY-y0;if(Math.abs(dy)>40){moved=true;setFull(dy>0);y0=null}});
+  addEventListener('pointerup',()=>{y0=null});
+  sh.addEventListener('click',e=>{if(moved){moved=false;return}
+    if(e.target.id==='grab') setFull(!$('#s2').classList.contains('full'));
+    else if($('#s2').classList.contains('full')) setFull(false);});
+}
 fetch('reco_data.json').then(r=>r.json()).then(j=>{DATA=j;
   $('#srcnote').textContent=`시험판 · 현장 사진으로 적합 판정을 받은 ${j.zones.length}곳을 확인 구역으로 써요 (기록표 10/27). 도보시간은 직선거리 기준 추정값이에요.`;
   const recentDest=()=>{const r=store.get('recent',[]);return DEST.find(d=>d.n===r[0])||null};
